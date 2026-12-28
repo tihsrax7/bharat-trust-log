@@ -6,7 +6,8 @@ import { hex, rootFromInclusion, unhex } from "@/lib/btl";
 type Test = { id: number; name: string; verdict: string; how: string; chain: string };
 type Bench = { records: number; build_s: number; check_proof_ms: number; hashes: number; proof_bytes: number; sample: { index: number; leaf: string; root: string; path: string[] } };
 type Full = Record<string, number | string>;
-const TAG: Record<string, [string, string]> = { caught: ["good", "Caught with proof"], flagged: ["look", "Flagged for review"], missed: ["bad", "Missed"], "n/a": ["", "No such check"] };
+const TAG: Record<string, [string, string]> = { caught: ["ok", "Detected with proof"], flagged: ["review", "Warning for a person"], missed: ["bad", "Not detected"], "n/a": ["info", "No such check"] };
+const Verdict = ({ v }: { v: string }) => { const [c, t] = TAG[v] ?? ["bad", `Error: ${v}`]; return <span className={`state ${c}`}>{t}</span>; };
 
 export default function Tests() {
   const [tests, setTests] = useState<{ tests: Test[]; seconds: number } | null>(null);
@@ -31,39 +32,43 @@ export default function Tests() {
   const chain = tests?.tests.filter((t) => t.chain !== "n/a") ?? [];
   return (
     <>
-      <h1>18 attacks, run live against the real code</h1>
-      <p className="lede">Each attack gets its own clean log, really changes the data, and then asks the monitors what they see. Beside it is the usual design: a hash chain kept in the same database.</p>
-      <div className="row section"><button className="btn main" disabled={!!busy} onClick={attack}>{busy === "tests" ? "Running the attacks…" : tests ? "Run all 18 again" : "Run all 18 attacks"}</button></div>
-      {error && <p className="note bad section" role="alert">{error}</p>}
-      {tests && <>
-        <div className="figures section" aria-live="polite">
-          <p><b className="good">{count("caught")}</b>caught with proof</p><p><b>{count("flagged")}</b>flagged for a person to review</p><p><b className={count("missed") ? "bad" : ""}>{count("missed")}</b>missed</p>
-          <p><b>{chain.filter((t) => t.chain === "missed").length} of {chain.length}</b>missed by the hash chain</p><p><b>{tests.seconds} s</b>to run everything</p>
-        </div>
-        <div className="scroll sheet section"><table>
-          <thead><tr><th></th><th>Attack</th><th>Bharat Trust Log</th><th>How</th><th>Hash chain</th></tr></thead>
-          <tbody>{tests.tests.map((t) => <tr key={t.id}><td>{t.id}</td><td><b>{t.name}</b></td><td><span className={`tag ${TAG[t.verdict][0]}`}>{TAG[t.verdict][1]}</span></td><td>{t.how}.</td><td><span className={t.chain === "missed" ? "bad" : "soft"}>{TAG[t.chain][1]}</span></td></tr>)}</tbody>
-        </table></div>
-        <p className="small soft section">We wrote the hash chain ourselves as a stand-in for the common design. In each test the insider also recomputes the chain, because they control that database.</p>
-      </>}
-      <div className="section stack">
-        <h2>What this cannot catch</h2>
-        <p className="lede">If the log and enough witnesses lie together, the check can be fooled. A record that was false when two officers signed it stays false. An offline phone cannot see changes made after its checkpoint. Forgeries made with stolen keys before they are revoked are flagged, not blocked.</p>
+      <div className="pagehead">
+        <h1>18 attacks against the real code</h1>
+        <p className="lede">Each scenario gets its own clean log, really changes the data, then asks the monitors what they see. The baseline is the usual design: a hash chain kept in the same database, which the insider can recompute.</p>
+        <div><button type="button" className="btn primary" disabled={!!busy} onClick={attack}>{busy === "tests" ? "Running…" : tests ? "Run all 18 again" : "Run all 18 attacks"}</button></div>
+        {busy === "tests" && <><p role="status" className="soft">Running all scenarios. Results arrive together.</p><div className="busybar" /></>}
       </div>
-      <div className="section stack">
-        <h2>Speed at 1 lakh records</h2>
-        <p className="lede">The problem statement asks for proof checks in under 2 seconds at 1,00,000 records.</p>
-        <button className="btn main" disabled={!!busy} onClick={speed}>{busy === "bench" ? "Building the tree…" : "Build a 1 lakh tree now"}</button>
-        {bench && <div className="figures"><p><b>{bench.build_s} s</b>to build the tree on the server</p><p><b>{bench.here_ms.toFixed(2)} ms</b>to check one proof in this browser</p><p><b>{bench.hashes}</b>hashes in the proof, {bench.proof_bytes} bytes</p></div>}
-        {full && <div className="scroll sheet"><table>
-          <thead><tr><th>Full benchmark, {full.measured_on}</th><th>Result</th></tr></thead>
+      {error && <div className="alert-box stack" role="alert"><p><span className="state bad">The run failed</span></p><p>{error}.</p></div>}
+      {!tests && !busy && !error && <p className="soft">Nothing has been run in this browser yet.</p>}
+      {tests && <div className="stack-l appear">
+        <div className="figures" aria-live="polite">
+          <p><b>{count("caught")}</b>detected with proof</p><p><b>{count("flagged")}</b>warnings for a person</p><p><b>{count("missed")}</b>not detected</p>
+          <p><b>{chain.filter((t) => t.chain === "missed").length} of {chain.length}</b>not detected by the baseline</p><p><b>{tests.seconds} s</b>for this run</p>
+        </div>
+        <div className="scroll"><table className="cards">
+          <thead><tr><th>Scenario</th><th>Bharat Trust Log</th><th>Same-database baseline</th><th>Explanation</th></tr></thead>
+          <tbody>{tests.tests.map((t) => <tr key={t.id}><td data-label="Scenario"><b>{t.id}. {t.name}</b></td><td data-label="BTL"><Verdict v={t.verdict} /></td><td data-label="Baseline"><Verdict v={t.chain} /></td>
+            <td data-label="Why"><details><summary aria-label={`How scenario ${t.id} was judged`}>How</summary><p>{t.how}.</p></details></td></tr>)}</tbody>
+        </table></div>
+      </div>}
+      <section className="section">
+        <div className="section-head"><h2>What this cannot catch</h2></div>
+        <p className="lede">If the log and enough witnesses lie together, the check can be fooled. A record that was false when two officers signed it stays false. An offline phone cannot see changes made after its checkpoint. Forgeries made with stolen keys before they are revoked are flagged, not blocked.</p>
+      </section>
+      <section className="section stack">
+        <div className="section-head"><h2>Speed at 1,00,000 records</h2><p className="soft">Target: a proof check in under 2 seconds</p></div>
+        <div><button type="button" className="btn" disabled={!!busy} onClick={speed}>{busy === "bench" ? "Building the tree…" : "Build a 1,00,000 record tree now"}</button></div>
+        {busy === "bench" && <div className="busybar" />}
+        {bench && <div className="figures appear"><p><b>{bench.build_s} s</b>tree construction on the server</p><p><b>{bench.here_ms.toFixed(2)} ms</b>measured proof check in this browser</p><p><b>{bench.hashes}</b>hashes in the proof, {bench.proof_bytes} bytes</p></div>}
+        {full && <div className="scroll"><table>
+          <thead><tr><th>Recorded benchmark, {full.measured_on}</th><th>Result</th></tr></thead>
           <tbody>
             {[["Complete offline check: inclusion proof and three signatures", `${full.full_offline_check_ms} ms`], ["Building the tree", `${full.build_tree_s} s`], ["Building the latest-version map", `${full.build_latest_map_s} s`],
               ["Offline QR, with both officers' signatures", `${full.qr_bytes} bytes`], ["Inclusion proof", `${full.inclusion_hashes} hashes, ${full.inclusion_bytes} bytes`], ["Latest-version proof", `${full.latest_proof_bytes} bytes`],
-              ["Time for an insider to rewrite a 1 lakh hash chain", `${full.hash_chain_insider_rewrite_s} s`]].map(([a, b]) => <tr key={a}><td>{a}</td><td><b>{b}</b></td></tr>)}
+              ["Time for an insider to rewrite a 1,00,000 entry hash chain", `${full.hash_chain_insider_rewrite_s} s`]].map(([a, b]) => <tr key={a}><td>{a}</td><td><b>{b}</b></td></tr>)}
           </tbody></table></div>}
         {full && <p className="small soft">Python {full.python} on {full.machine}. Camera and QR reading time not included.</p>}
-      </div>
+      </section>
     </>
   );
 }

@@ -10,8 +10,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@fontsource-variable/anek-devanagari": "^6.0.0",
-    "@fontsource-variable/bricolage-grotesque": "^6.0.2",
+    "@fontsource-variable/newsreader": "^6.0.2",
+    "@fontsource-variable/noto-sans-devanagari": "^6.0.0",
+    "@fontsource-variable/public-sans": "^6.0.1",
     "@noble/curves": "^2.5.2",
     "@noble/hashes": "^2.5.1",
     "next": "^16.5.3",

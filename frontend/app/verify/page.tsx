@@ -2,6 +2,7 @@
 import QRCode from "qrcode";
 import { useCallback, useEffect, useState } from "react";
 import { Scanner } from "@/components/Scanner";
+import { LANG_EVENT } from "@/components/Top";
 import { api, loadTrust, store } from "@/lib/api";
 import * as btl from "@/lib/btl";
 import { FIELD_NAMES, LANG_NAMES, WORDS, type Lang } from "@/lib/words";
@@ -57,9 +58,9 @@ export default function Verify() {
       if (old && !code) { try { setMine(btl.decodeCheckpoint(btl.unb64(old))); } catch { /* ignore a damaged copy */ } }
     }, () => {});
   }, [check]);
-  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+  useEffect(() => { document.documentElement.lang = lang; return () => { document.documentElement.lang = "en"; }; }, [lang]);
 
-  const choose = (l: Lang) => { setLang(l); store.set("btl-lang", l); };
+  const choose = (l: Lang) => { setLang(l); store.set("btl-lang", l); dispatchEvent(new Event(LANG_EVENT)); };
   const onCompare = (data: Uint8Array) => {
     if (!trust) return;
     let c: btl.Checkpoint | null = null;
@@ -69,28 +70,32 @@ export default function Verify() {
   };
 
   return (
-    <div className="phone stack">
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        <div className="langs" role="group" aria-label="Language">
-          {(["mr", "hi", "en"] as Lang[]).map((l) => <button key={l} lang={l} aria-pressed={lang === l} onClick={() => choose(l)}>{LANG_NAMES[l]}</button>)}
+    <div className="phone stack-l">
+      <fieldset className="noprint" style={{ borderTop: 0, padding: 0 }}>
+        <legend className="sr">Language, भाषा</legend>
+        <div className="choice">
+          {(["mr", "hi", "en"] as Lang[]).map((l) => <label key={l} lang={l}><input type="radio" name="lang" value={l} checked={lang === l} onChange={() => choose(l)} />{LANG_NAMES[l]}</label>)}
         </div>
-        <button className="btn" onClick={() => { setMode(mode === "one" ? "two" : "one"); setComparison(null); }}>{mode === "one" ? t.compare : t.single}</button>
-      </div>
-      {changed && <div className="note bad stack"><p>{t.keys}</p><button className="btn" onClick={() => loadTrust(true).then((x) => { setTrust(x.trust); setChanged(false); setResult(null); })}>{t.useKeys}</button></div>}
+      </fieldset>
+      {changed && <div className="alert-box stack"><p>{t.keys}</p><button type="button" className="btn" onClick={() => loadTrust(true).then((x) => { setTrust(x.trust); setChanged(false); setResult(null); })}>{t.useKeys}</button></div>}
+      {!trust && <><p className="soft" role="status">{t.starting}</p><div className="busybar" /></>}
 
       {mode === "one" ? <>
-        {!result && <><h1>{t.title}</h1><p>{t.intro}</p></>}
+        {!result && <div className="stack"><h1>{t.title}</h1><p className="lede">{t.intro}</p></div>}
         {!result && trust && <Scanner key="one" t={t} onData={(d) => check(d, trust)} />}
         {result && <Outcome r={result} newer={newer} lang={lang} when={when} again={() => { setResult(null); setNewer(null); history.replaceState(null, "", location.pathname + location.search); }} />}
+        {!result && <div style={{ borderTop: "1px solid var(--rule)", paddingTop: 12 }}>
+          <button type="button" className="btn quiet" onClick={() => { setMode("two"); setComparison(null); }}>{t.compare}</button>
+          <p className="small soft">{t.compareHelp}</p>
+        </div>}
       </> : <>
-        <h1>{t.compare}</h1>
-        <p>{t.cmpIntro}</p>
+        <div className="stack"><button type="button" className="btn small-btn" onClick={() => { setMode("one"); setComparison(null); }}>← {t.single}</button><h1>{t.compare}</h1><p className="lede">{t.cmpIntro}</p></div>
         {comparison && (
-          <div className={`verdict ${comparison === "same" ? "" : comparison === "conflict" || comparison === "not_signed" ? "bad" : "old"}`} role="status">
+          <div className={`verdict ${comparison === "same" ? "" : comparison === "conflict" || comparison === "not_signed" ? "bad" : "old"}`} role="alert">
             <strong>{t[comparison]}</strong>{comparison === "conflict" && t.conflictText}
           </div>
         )}
-        {trust && <Scanner key="two" t={mine ? { ...t, scan: t.scanOther } : t} onData={onCompare} />}
+        {trust && <Scanner key="two" art={false} t={mine ? { ...t, scan: t.scanOther } : t} onData={onCompare} />}
         {mine ? <Mine c={mine} trust={trust} t={t} when={when} clear={() => { setMine(null); setComparison(null); store.set("btl-checkpoint", ""); }} /> : <p className="note">{t.cmpFirst}</p>}
       </>}
     </div>
@@ -104,11 +109,11 @@ function Mine({ c, trust, t, when, clear }: { c: btl.Checkpoint; trust: btl.Trus
   }, [c]);
   const good = trust ? btl.validCosigners(c, trust) : new Map<string, number>();
   return (
-    <div className="sheet pad stack">
+    <div className="doc stack">
       <h2>{t.mine}</h2>
       <p>{c.size} {t.entries}, <code>{btl.hex(c.root).slice(0, 12)}…</code>{good.size > 0 && <>, {when(Math.max(...good.values()))}</>}</p>
       {trust && good.size < trust.quorum && <p className="note bad">{t.unwitnessed}</p>}
-      <div className="qr" dangerouslySetInnerHTML={{ __html: svg }} />
+      <div className="qr" role="img" aria-label={t.mine} dangerouslySetInnerHTML={{ __html: svg }} />
       <p>{t.mineText}</p>
       <button className="btn" onClick={clear}>{t.clear}</button>
     </div>
@@ -146,7 +151,13 @@ function Outcome({ r, newer, lang, when, again }: { r: btl.Result; newer: Newer;
   };
   return (
     <div className="stack">
-      <div className={`verdict ${ok ? (old ? "old" : "") : "bad"}`} role="status"><strong>{head}</strong>{text}</div>
+      <div className={`verdict appear ${ok ? (old ? "old" : "") : "bad"}`} role="alert">
+        <strong>{head}</strong>{text && <p>{text}</p>}
+        <div className="row" style={{ marginTop: 12 }}>
+          <button type="button" className="btn primary" onClick={again}>{t.again}</button>
+          {voice && <button type="button" className="btn" onClick={speak}>{t.listen}</button>}
+        </div>
+      </div>
       {ok && p && <>
         <dl className="facts">
           {btl.FIELDS[p.leaf.rtype].filter((f) => p.fields[f]).map((f) => (
@@ -154,16 +165,13 @@ function Outcome({ r, newer, lang, when, again }: { r: btl.Result; newer: Newer;
           ))}
           <dt>{t.issued}</dt><dd>{p.leaf.date}</dd><dt>{t.version}</dt><dd>{p.leaf.version}</dd><dt>{t.code}</dt><dd>{btl.shortCode(p.leafHash)}</dd>
         </dl>
-        <p className="note good">{t.asof} {when(r.time!)}. {r.signers!.length} {t.signed}.</p>
-        {newer === "offline" && <p className="note">{t.offline}</p>}
+        <p className="note">{t.asof} {when(r.time!)}. {r.signers!.length} {t.signed}.</p>
+        <p className="small soft">{t.checked}</p>
+        {newer === "offline" && <p className="note review">{t.offline}</p>}
         {newer === "bad" && <p className="note bad">{t.latestBad}</p>}
         {live?.status === "current" && <p className="note good">{t.current}</p>}
         <p className="small soft">{t.not}</p>
       </>}
-      <div className="row">
-        {voice && <button className="btn" onClick={speak}>{t.listen}</button>}
-        <button className="btn main" onClick={again}>{t.again}</button>
-      </div>
     </div>
   );
 }

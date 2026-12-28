@@ -18,6 +18,9 @@ const en = {
   same: "Both phones see the same history", conflict: "The log signed two different histories", conflictText: "Both codes carry the log's own signature for the same size, but the contents differ. Together they are proof. Save both.",
   different_size: "The two checkpoints were taken at different times, so they cannot be compared offline. Update both phones and try again.", different_log: "These come from two different logs.", not_signed: "One of these was not signed by the log.",
   unwitnessed: "The witnesses did not sign this one.", entries: "entries",
+  noDevice: "No camera was found on this device. Use a photo of the code instead.", badFile: "That file is not a picture. Choose a photo or screenshot of the code.",
+  where: "The code is printed at the bottom left of the paper.", compareHelp: "A separate check: do two people see the same public log?", checked: "What was checked: the details in the code, the log's signature and the witnesses' signatures.",
+  sample: "Sample", paperAlt: "A paper copy with the code at the bottom left", starting: "Getting ready…",
 };
 type Words = typeof en;
 const mr: Words = {
@@ -39,6 +42,9 @@ const mr: Words = {
   same: "दोन्ही फोनवर एकच इतिहास आहे", conflict: "लॉगने दोन वेगळ्या इतिहासांवर सही केली आहे", conflictText: "दोन्ही कोडवर लॉगचीच सही आहे आणि आकार एकच आहे, पण मजकूर वेगळा आहे. दोन्ही मिळून पुरावा आहे. जपून ठेवा.",
   different_size: "दोन्ही चेकपॉइंट वेगळ्या वेळचे आहेत, म्हणून ऑफलाइन तुलना होत नाही. दोन्ही फोन अपडेट करून पुन्हा पहा.", different_log: "हे दोन वेगळ्या लॉगचे आहेत.", not_signed: "यापैकी एकावर लॉगची सही नाही.",
   unwitnessed: "साक्षीदारांनी यावर सही केलेली नाही.", entries: "नोंदी",
+  noDevice: "या डिव्हाइसवर कॅमेरा सापडला नाही. त्याऐवजी कोडचा फोटो वापरा.", badFile: "ही फाइल चित्र नाही. कोडचा फोटो किंवा स्क्रीनशॉट निवडा.",
+  where: "कोड कागदाच्या खाली डाव्या बाजूला छापलेला असतो.", compareHelp: "वेगळी तपासणी: दोघांना एकच सार्वजनिक लॉग दिसतो का?", checked: "काय तपासले: कोडमधील माहिती, लॉगची सही आणि साक्षीदारांच्या सह्या.",
+  sample: "नमुना", paperAlt: "खाली डाव्या बाजूला कोड असलेली कागदी प्रत", starting: "तयारी सुरू आहे…",
 };
 const hi: Words = {
   title: "कागज़ी प्रति जाँचें", intro: "कागज़ पर छपा कोड स्कैन करें. जाँच इसी फ़ोन पर होती है, इंटरनेट न हो तब भी.",
@@ -59,6 +65,9 @@ const hi: Words = {
   same: "दोनों फ़ोन पर एक ही इतिहास है", conflict: "लॉग ने दो अलग इतिहासों पर हस्ताक्षर किए हैं", conflictText: "दोनों कोड पर लॉग के ही हस्ताक्षर हैं और आकार एक है, पर सामग्री अलग है. दोनों मिलकर सबूत हैं. सँभालकर रखें.",
   different_size: "दोनों चेकपॉइंट अलग समय के हैं, इसलिए ऑफ़लाइन तुलना नहीं हो सकती. दोनों फ़ोन अपडेट करके फिर देखें.", different_log: "ये दो अलग लॉग के हैं.", not_signed: "इनमें से एक पर लॉग के हस्ताक्षर नहीं हैं.",
   unwitnessed: "गवाहों ने इस पर हस्ताक्षर नहीं किए.", entries: "प्रविष्टियाँ",
+  noDevice: "इस डिवाइस पर कोई कैमरा नहीं मिला. इसकी जगह कोड की फ़ोटो चुनें.", badFile: "यह फ़ाइल चित्र नहीं है. कोड की फ़ोटो या स्क्रीनशॉट चुनें.",
+  where: "कोड कागज़ पर नीचे बाईं ओर छपा होता है.", compareHelp: "एक अलग जाँच: क्या दो लोगों को एक ही सार्वजनिक लॉग दिखता है?", checked: "क्या जाँचा गया: कोड की जानकारी, लॉग के हस्ताक्षर और गवाहों के हस्ताक्षर.",
+  sample: "नमूना", paperAlt: "नीचे बाईं ओर कोड वाली कागज़ी प्रति", starting: "तैयारी हो रही है…",
 };
 export const WORDS: Record<Lang, Words> = { en, mr, hi };
 export const LANG_NAMES: Record<Lang, string> = { mr: "मराठी", hi: "हिन्दी", en: "English" };
@@ -66,4 +75,23 @@ export const FIELD_NAMES: Record<Lang, Record<string, string>> = {
   en: { district: "District", taluka: "Taluka", village: "Village", survey: "Survey number", area: "Area (ha)", owner: "Owner", crop: "Crop", remarks: "Remarks", reference: "Reference", applicant: "Applicant", subject: "Subject", application: "Application", reply: "Reply", kind: "Certificate", holder: "Holder", details: "Details" },
   mr: { district: "जिल्हा", taluka: "तालुका", village: "गाव", survey: "गट क्रमांक", area: "क्षेत्र (हेक्टर)", owner: "भोगवटादार", crop: "पीक", remarks: "शेरा", reference: "संदर्भ क्र.", applicant: "अर्जदार", subject: "विषय", application: "अर्ज क्र.", reply: "उत्तर", kind: "दाखला", holder: "धारक", details: "तपशील" },
   hi: { district: "ज़िला", taluka: "तालुका", village: "गाँव", survey: "सर्वे नंबर", area: "क्षेत्र (हेक्टेयर)", owner: "मालिक", crop: "फ़सल", remarks: "टिप्पणी", reference: "संदर्भ सं.", applicant: "आवेदक", subject: "विषय", application: "आवेदन सं.", reply: "उत्तर", kind: "प्रमाणपत्र", holder: "धारक", details: "विवरण" },
+};
+
+const navEn = {
+  main: "Main", skip: "Skip to content", demo: "Demo • Synthetic data", live: "Live demo", check: "Citizen check", spaces: "Workspaces", menu: "Menu", tests: "Attack tests",
+  office: "Office desk", registrar: "Registrar", auditor: "Auditor",
+  liveNote: "The guided walkthrough", officeNote: "Issue records with two officers", registrarNote: "Is this the latest version?", auditorNote: "Compare office rows with the log", testsNote: "18 attacks run against the code",
+};
+export const NAV: Record<Lang, typeof navEn> = {
+  en: navEn,
+  mr: {
+    main: "मुख्य", skip: "मजकुराकडे जा", demo: "डेमो • बनावट नमुना माहिती", live: "थेट डेमो", check: "नागरिक तपासणी", spaces: "कार्यक्षेत्रे", menu: "मेनू", tests: "हल्ला चाचण्या",
+    office: "कार्यालय टेबल", registrar: "निबंधक", auditor: "लेखापरीक्षक",
+    liveNote: "मार्गदर्शित प्रात्यक्षिक", officeNote: "दोन अधिकाऱ्यांसह नोंद काढा", registrarNote: "ही सर्वात नवीन आवृत्ती आहे का?", auditorNote: "कार्यालयातील नोंदी लॉगशी जुळवा", testsNote: "कोडवर 18 हल्ले",
+  },
+  hi: {
+    main: "मुख्य", skip: "सामग्री पर जाएँ", demo: "डेमो • बनावटी नमूना डेटा", live: "लाइव डेमो", check: "नागरिक जाँच", spaces: "कार्यक्षेत्र", menu: "मेन्यू", tests: "हमला परीक्षण",
+    office: "कार्यालय डेस्क", registrar: "रजिस्ट्रार", auditor: "लेखा परीक्षक",
+    liveNote: "निर्देशित प्रदर्शन", officeNote: "दो अधिकारियों के साथ रिकॉर्ड जारी करें", registrarNote: "क्या यह सबसे नया संस्करण है?", auditorNote: "कार्यालय की पंक्तियाँ लॉग से मिलाएँ", testsNote: "कोड पर 18 हमले",
+  },
 };

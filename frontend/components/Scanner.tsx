@@ -5,13 +5,14 @@ import { prepareZXingModule, readBarcodes } from "zxing-wasm/reader";
 prepareZXingModule({ overrides: { locateFile: (file: string) => `/scan/${file}` } });
 const OPTIONS = { formats: ["QRCode" as const], tryHarder: true, maxNumberOfSymbols: 1 };
 
-type Text = { scan: string; photo: string; stop: string; point: string; noCamera: string; noCode: string };
+type Text = { scan: string; photo: string; stop: string; point: string; noCamera: string; noCode: string; noDevice: string; badFile: string; where: string; paperAlt: string };
 
-/** Reads raw bytes from a QR code. The codes hold binary data, so ordinary camera apps cannot read them. */
-export function Scanner({ onData, t }: { onData: (data: Uint8Array) => void; t: Text }) {
+/** Reads raw bytes from a QR code. The camera starts only after a tap. */
+export function Scanner({ onData, t, art = true }: { onData: (data: Uint8Array) => void; t: Text; art?: boolean }) {
   const [on, setOn] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<"" | "noCamera" | "noDevice" | "noCode" | "badFile">("");
   const video = useRef<HTMLVideoElement>(null);
+  const file = useRef<HTMLInputElement>(null);
   const done = useRef(onData);
   done.current = onData;
 
@@ -22,7 +23,10 @@ export function Scanner({ onData, t }: { onData: (data: Uint8Array) => void; t: 
     (async () => {
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } } });
-      } catch { if (live) { setError(t.noCamera); setOn(false); } return; }
+      } catch (e) {
+        if (live) { setError((e as Error).name === "NotFoundError" || !navigator.mediaDevices ? "noDevice" : "noCamera"); setOn(false); }
+        return;
+      }
       if (!live || !video.current) { stream.getTracks().forEach((x) => x.stop()); return; }
       video.current.srcObject = stream;
       await video.current.play().catch(() => {});
@@ -41,27 +45,33 @@ export function Scanner({ onData, t }: { onData: (data: Uint8Array) => void; t: 
       }
     })();
     return () => { live = false; stream?.getTracks().forEach((x) => x.stop()); };
-  }, [on, t.noCamera]);
+  }, [on]);
 
-  const photo = useCallback(async (file: File | undefined) => {
-    if (!file) return;
+  const photo = useCallback(async (f: File | undefined) => {
+    if (!f) return;
     setError("");
-    const [hit] = await readBarcodes(file, OPTIONS).catch(() => []);
-    if (hit?.isValid) done.current(hit.bytes); else setError(t.noCode);
-  }, [t.noCode]);
+    if (f.type && !f.type.startsWith("image/")) { setError("badFile"); return; }
+    const [hit] = await readBarcodes(f, OPTIONS).catch(() => []);
+    if (hit?.isValid) done.current(hit.bytes); else setError("noCode");
+  }, []);
 
   return (
-    <div className="stack">
+    <div className="scanbox">
       {on && <div className="finder"><video ref={video} playsInline muted /><p>{t.point}</p></div>}
-      <div className={on ? "row" : "row scanbox"}>
-        {!on && <svg viewBox="0 0 136 92" width="136" height="92" aria-hidden="true">
-          <g className="block green"><path className="left" d="M2 46L68 79v11L2 57Z" /><path className="right" d="M134 46L68 79v11l66-33Z" /><path className="face" d="M68 13l66 33-66 33L2 46Z" /></g>
-          <g className="block live"><path className="left" d="M35 29l33 17v17L35 46Z" /><path className="right" d="M101 29L68 46v17l33-17Z" /><path className="face" d="M68 12l33 17-33 17-33-17Z" /></g>
-        </svg>}
-        <button className="btn main" onClick={() => { setError(""); setOn(!on); }}>{on ? t.stop : t.scan}</button>
-        <label className="btn">{t.photo}<input type="file" accept="image/*" hidden onChange={(e) => { photo(e.target.files?.[0]); e.target.value = ""; }} /></label>
-      </div>
-      {error && <p className="note bad" role="alert">{error}</p>}
+      {!on && art && <>
+        <svg viewBox="0 0 200 190" role="img" aria-label={t.paperAlt}>
+          <path d="M22 8h132l24 24v150H22Z" fill="#fff" stroke="#112d2b" strokeWidth="2" /><path d="M154 8v24h24" fill="none" stroke="#112d2b" strokeWidth="2" />
+          <path d="M40 40h86M40 56h118M40 72h104" stroke="#70857e" strokeWidth="4" /><path d="M40 90h122v26H40ZM40 103h122M92 90v26" fill="none" stroke="#d7dfd9" strokeWidth="2" />
+          <rect x="34" y="126" width="48" height="48" fill="#e8f1ec" stroke="#2855b8" strokeWidth="3" strokeDasharray="8 4" />
+          <path d="M40 132h12v12H40ZM64 132h12v12H64ZM40 156h12v12H40ZM58 150h6v6h-6ZM68 160h8v8h-8Z" fill="#112d2b" />
+          <path d="M96 140h62M96 154h46" stroke="#d7dfd9" strokeWidth="4" />
+        </svg>
+        <p className="small soft">{t.where}</p>
+      </>}
+      <button type="button" className={`btn ${on ? "" : "primary"}`} onClick={() => { setError(""); setOn(!on); }}>{on ? t.stop : t.scan}</button>
+      <button type="button" className="btn" onClick={() => file.current?.click()}>{t.photo}</button>
+      <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { photo(e.target.files?.[0]); e.target.value = ""; }} />
+      {error && <p className="note bad" role="alert">{t[error]}</p>}
     </div>
   );
 }

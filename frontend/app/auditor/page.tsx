@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { api, brief, clock, NAMES, useWorld, type Finding } from "@/lib/api";
+import { Fragment, useEffect, useState } from "react";
+import { Confirm } from "@/components/Confirm";
+import { api, clock, NAMES, useWorld, type Finding } from "@/lib/api";
 
 type Radar = { officer: string; name: string; role: string; office: string; entries: number; corrections: number; late: number; active: boolean; flags: { rule: string; value: number; limit: number; usual?: number }[] };
 type Officer = { slug: string; name: string; role: string; office: string; active: boolean };
@@ -25,67 +26,88 @@ function detail(f: Finding) {
 
 export default function Auditor() {
   const { view, error, busy, act } = useWorld(3000);
-  const [radar, setRadar] = useState<Radar[]>([]);
+  const [radar, setRadar] = useState<Radar[] | null>(null);
   const [officers, setOfficers] = useState<Officer[]>([]);
+  const [kind, setKind] = useState("");
+  const [open, setOpen] = useState(-1);
+  const [revoke, setRevoke] = useState<Officer | null>(null);
+  const [asked, setAsked] = useState<Officer | null>(null);
   const id = view?.id, size = view?.size;
   useEffect(() => {
     if (!id) return;
-    api<Radar[]>(`/w/${id}/radar`).then(setRadar, () => {});
+    api<Radar[]>(`/w/${id}/radar`).then(setRadar, () => setRadar([]));
     api<Officer[]>(`/w/${id}/officers`).then(setOfficers, () => {});
   }, [id, size, view?.checkpoint.time]);
-  if (!view) return <p>{error || "Reading the log…"}</p>;
-  const flagged = radar.filter((r) => r.flags.length);
+  if (!view) return <div className="stack" style={{ minHeight: "60vh" }}><h1>Auditor</h1>{error ? <><p className="note bad" role="alert">{error}.</p><button type="button" className="btn" onClick={() => location.reload()}>Try again</button></> : <><p className="soft" role="status">Reading the log…</p><div className="busybar" /></>}</div>;
+  const flagged = (radar ?? []).filter((r) => r.flags.length);
+  const rows = view.entries.filter((e) => e[1] !== 5).length;
+  const list = view.findings.filter((f) => !kind || f.kind === kind);
+  const refused = [...view.refusals.map((r) => ({ t: r.time, s: `${r.reason}. Refused by the ${WITNESS[r.witness.split(".")[0]] ?? "witness"}` })), ...view.attempts.map((a) => ({ t: a.time, s: a.text }))].sort((a, b) => b.t - a.t);
   return (
     <>
-      <h1>{view.findings.length ? `The auditor found ${view.findings.length} problem${view.findings.length > 1 ? "s" : ""}` : "Every row matches the log"}</h1>
-      <p className="lede">The auditor reads the department&apos;s database and compares all {view.entries.filter((e) => e[1] !== 5).length} records with the witnessed log. It keeps its own copy of each record from the first time it matched.</p>
-      {error && <p className="note bad section" role="alert">{error}</p>}
-      <div className="section stack">
-        {view.findings.length > 0 ? <>
-          <div className="scroll sheet"><table>
-            <thead><tr><th>Entry</th><th>Finding</th><th>What was found</th><th>Fingerprints</th><th>Found</th><th>Evidence</th></tr></thead>
-            <tbody>{view.findings.map((f, n) => (
-              <tr key={n}><td>{f.leaf ?? "None"}</td><td><span className={`tag ${f.kind === "late" || f.kind === "duplicate" ? "look" : "bad"}`}>{KIND[f.kind]}</span></td><td>{detail(f)}</td>
-                <td>{f.logged_fingerprint && <><code>{brief(f.logged_fingerprint)}</code> logged<br /><code className="bad">{brief(f.observed_fingerprint!)}</code> now</>}</td>
-                <td>{clock(f.detected_at)}</td><td>{f.leaf !== null && <a href={`/api/w/${view.id}/evidence/${f.leaf}`}>Download</a>}</td></tr>
-            ))}</tbody></table></div>
-          <p className="small soft">Each evidence file holds the original entry, its inclusion proof and the signed checkpoint. Anyone can check it without this server. Late entries stay in the log for good and need a person to look into them.</p>
-          <button className="btn" disabled={busy} onClick={() => act("restore")}>Restore changed and deleted rows</button>
-        </> : <p>Nothing to report. <Link href="/">Change a record on the live demo</Link> and come back.</p>}
+      <div className="pagehead" aria-live="polite">
+        <p><span className={`state ${view.findings.length ? "bad" : "ok"}`}>{view.findings.length ? "Needs attention" : "All records match"}</span></p>
+        <h1>{view.findings.length ? `The auditor found ${view.findings.length} problem${view.findings.length > 1 ? "s" : ""}` : "Every office record matches the log"}</h1>
+        <p className="soft">{rows} records checked, as of {clock(view.now)}. The auditor compares the office database with the witnessed log and keeps its own copy of each record from the first time it matched.</p>
       </div>
-      <div className="cols">
-        <section className="sheet pad stack">
-          <h2>Public monitor</h2>
-          <p>Needs no private data, so a citizen or newspaper can run it.</p>
-          <p className={`note ${view.monitor.fresh ? "good" : "bad"}`}>{view.monitor.fresh ? `The log is publishing. Last checkpoint: ${clock(view.monitor.last)}.` : "The log has gone silent. No new checkpoint for more than 26 hours."}</p>
-          <p className={`note ${view.monitor.consistent ? "good" : "bad"}`}>{view.monitor.consistent ? "Recent checkpoints all extend each other. No history was rewritten." : "Recent checkpoints contradict each other."}</p>
-        </section>
-        <section className="sheet pad stack">
-          <h2>Refused attempts</h2>
-          {[...view.refusals.map((r) => ({ t: r.time, s: `${r.reason}. Refused by the ${WITNESS[r.witness.split(".")[0]] ?? "witness"}` })), ...view.attempts.map((a) => ({ t: a.time, s: a.text }))]
-            .sort((a, b) => b.t - a.t).slice(0, 6).map((x, n) => <p key={n} className="note">{x.s}. <span className="soft small">{clock(x.t)}</span></p>)}
-          {!view.refusals.length && !view.attempts.length && <p>None yet.</p>}
-        </section>
-      </div>
-      <div className="section stack">
-        <h2>Radar: {flagged.length ? `${flagged.length} officer${flagged.length > 1 ? "s" : ""} to look at` : "no unusual correction patterns"}</h2>
-        <p className="lede">Two real keys can still push through a bad change, and no signature can stop that. Radar uses public metadata to show which officers stand out. A flag asks a person to look. It is not proof of wrongdoing.</p>
-        <div className="scroll sheet"><table>
+      {error && <p className="note bad" role="alert">{error}.</p>}
+      {view.findings.length > 0 ? <section className="stack" aria-label="Affected records">
+        <div className="row between">
+          <label className="field">Show<select value={kind} onChange={(e) => { setKind(e.target.value); setOpen(-1); }}><option value="">All findings</option>{[...new Set(view.findings.map((f) => f.kind))].map((k) => <option key={k} value={k}>{KIND[k]}</option>)}</select></label>
+          <button type="button" className="btn primary" disabled={busy} onClick={() => act("restore")}>Restore changed and deleted rows</button>
+        </div>
+        <div className="scroll"><table className="cards">
+          <thead><tr><th>Entry</th><th>Finding</th><th>What was found</th><th>Found</th><th><span className="sr">Details</span></th></tr></thead>
+          <tbody>{list.map((f, n) => (
+            <Fragment key={n}>
+              <tr className="flag">
+                <td data-label="Entry" className="num">{f.leaf ?? "None"}</td>
+                <td data-label="Finding"><span className={`state ${f.kind === "late" || f.kind === "duplicate" ? "review" : "bad"}`}>{KIND[f.kind]}</span></td>
+                <td data-label="What">{detail(f)}</td><td data-label="Found">{clock(f.detected_at)}</td>
+                <td data-label="More"><button type="button" className="btn small-btn" aria-expanded={open === n} onClick={() => setOpen(open === n ? -1 : n)}>{open === n ? "Hide" : "Evidence"}</button></td>
+              </tr>
+              {open === n && <tr><td colSpan={5}><div className="stack">
+                {f.logged_fingerprint ? <dl className="pairs small"><dt>Logged fingerprint</dt><dd><code>{f.logged_fingerprint}</code></dd><dt>Office copy now</dt><dd><code>{f.observed_fingerprint}</code></dd></dl> : <p>There is no pair of fingerprints for this kind of finding.</p>}
+                {f.leaf !== null && <div><a className="btn small-btn" href={`/api/w/${view.id}/evidence/${f.leaf}`}>Download evidence for entry {f.leaf}</a></div>}
+              </div></td></tr>}
+            </Fragment>
+          ))}</tbody></table></div>
+        <p className="small soft">Each evidence file holds the original entry, its inclusion proof and the signed checkpoint, and can be checked without this server. Late entries stay in the log for good and need a person to look into them.</p>
+      </section> : <p>Nothing to report. <Link href="/#steps">Change a record on the demo</Link> and come back.</p>}
+
+      <section className="section" aria-labelledby="monitor">
+        <div className="section-head"><h2 id="monitor">Public monitoring</h2><p className="soft">Needs no private data, so anyone can run it</p></div>
+        <div className="stack">
+          <p><span className={`state ${view.monitor.fresh ? "ok" : "bad"}`}>{view.monitor.fresh ? `The log is publishing. Last checkpoint ${clock(view.monitor.last)}` : "No new checkpoint for more than 26 hours"}</span></p>
+          <p><span className={`state ${view.monitor.consistent ? "ok" : "bad"}`}>{view.monitor.consistent ? "Recent checkpoints all extend each other" : "Recent checkpoints contradict each other"}</span></p>
+        </div>
+      </section>
+      <section className="section" aria-labelledby="refused">
+        <div className="section-head"><h2 id="refused">Refused attempts</h2><p className="soft">{refused.length || "None"} so far</p></div>
+        {refused.length ? <ul className="witnesses">{refused.slice(0, 6).map((x, n) => <li key={n}><span>{x.s}.</span><span className="small soft">{clock(x.t)}</span></li>)}</ul> : <p className="soft">No attempt has been refused.</p>}
+      </section>
+      <section className="section" aria-labelledby="patterns">
+        <div className="section-head"><h2 id="patterns">Correction patterns</h2><p className="soft">{radar === null ? "Loading" : flagged.length ? `${flagged.length} officer${flagged.length > 1 ? "s" : ""} to review` : "Nothing unusual"}</p></div>
+        <p className="note review">A flag asks a person to look. It does not establish wrongdoing. Two real keys can still sign a bad change, and no signature can stop that.</p>
+        <div className="scroll" style={{ marginTop: 12 }}><table className="cards">
           <thead><tr><th>Officer</th><th>Office</th><th>Entries</th><th>Corrections</th><th>Late</th><th>Why flagged</th></tr></thead>
-          <tbody>{radar.map((r) => (
-            <tr key={r.officer}><td><b>{r.name}</b><br /><span className="small soft">{r.role}{!r.active && ", key revoked"}</span></td><td>{r.office}</td><td>{r.entries}</td><td>{r.corrections}</td><td>{r.late}</td>
-              <td>{r.flags.length ? r.flags.map((f) => <p key={f.rule}><span className="tag look">Review</span> {RULE[f.rule](f)}</p>) : <span className="soft">Nothing unusual</span>}</td></tr>
+          <tbody>{(radar ?? []).map((r) => (
+            <tr key={r.officer}><td data-label="Officer"><b>{r.name}</b><br /><span className="small soft">{r.role}{!r.active && ", key revoked"}</span></td><td data-label="Office">{r.office}</td><td data-label="Entries" className="num">{r.entries}</td><td data-label="Corrections" className="num">{r.corrections}</td><td data-label="Late" className="num">{r.late}</td>
+              <td data-label="Why">{r.flags.length ? r.flags.map((f) => <p key={f.rule}><span className="state review">Review</span> {RULE[f.rule](f)}</p>) : <span className="soft">Nothing unusual</span>}</td></tr>
           ))}</tbody></table></div>
-      </div>
-      <div className="section stack">
-        <h2>Officer keys</h2>
-        <p className="lede">Keys are added and revoked as entries in the same log, signed by two administrators. After a revocation the key cannot sign anything new, and records it signed earlier still verify.</p>
-        <div className="scroll sheet"><table><thead><tr><th>Officer</th><th>Office</th><th>Key</th><th></th></tr></thead>
+      </section>
+      <section className="section" aria-labelledby="keys">
+        <div className="section-head"><h2 id="keys">Officer keys</h2><p className="soft">Changes are logged and signed by two administrators</p></div>
+        <p className="lede">After a revocation the key cannot sign anything new. Records it signed earlier still verify.</p>
+        <div className="scroll" style={{ marginTop: 12 }}><table className="cards"><thead><tr><th>Officer</th><th>Office</th><th>Key</th><th><span className="sr">Action</span></th></tr></thead>
           <tbody>{officers.map((o) => (
-            <tr key={o.slug}><td><b>{o.name}</b>, {o.role}</td><td>{o.office}</td><td><span className={`tag ${o.active ? "" : "look"}`}>{o.active ? "Active" : "Revoked"}</span></td>
-              <td><button className="btn" disabled={busy} onClick={() => act(`key/${o.active ? "revoke" : "add"}`, { officer: o.slug })}>{o.active ? "Revoke key" : "Add key again"}</button></td></tr>
+            <tr key={o.slug}><td data-label="Officer"><b>{o.name}</b>, {o.role}</td><td data-label="Office">{o.office}</td><td data-label="Key"><span className={`state ${o.active ? "ok" : "review"}`}>{o.active ? "Active" : "Revoked"}</span></td>
+              <td data-label="Action"><button type="button" className={`btn small-btn ${o.active ? "warn" : ""}`} disabled={busy} onClick={() => { if (o.active) { setAsked(o); setRevoke(o); } else act("key/add", { officer: o.slug }); }}>{o.active ? "Revoke key" : "Add key again"}</button></td></tr>
           ))}</tbody></table></div>
-      </div>
+      </section>
+      <Confirm open={!!revoke} title={`Revoke the key of ${asked?.name ?? ""}?`} yes="Revoke key" onClose={() => setRevoke(null)} onYes={() => act("key/revoke", { officer: asked!.slug })}>
+        <p>{asked?.name} ({asked?.role}, {asked?.office}) will not be able to sign anything new. The revocation is written to the log. Earlier records still verify.</p>
+      </Confirm>
     </>
   );
 }
