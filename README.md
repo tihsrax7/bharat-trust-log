@@ -58,7 +58,15 @@ docker compose up --build
 
 **Phone camera:** browsers allow the camera only on `https://` or `localhost`. Use the deployed link for phone demos. "Use a photo" works everywhere.
 
-**Deploy:** on Render, choose *New*, then *Blueprint*, and pick this repository. `render.yaml` does the rest. The free plan sleeps when idle, so open the link a minute before a demo. Sandboxes are cleared when it sleeps. Printed codes stay valid, because the key seed is kept.
+### Deploy on Vercel
+
+1. Import this repository at <https://vercel.com/new>. Leave every build setting as it is: `vercel.json` holds them.
+2. Under *Environment Variables*, add `BTL_KEY_SEED` with a long random value (at least 32 characters). Keep it secret and never change it, or printed codes stop verifying.
+3. Deploy. The page loads, but says setup is not finished.
+4. Open *Storage*, create a **Neon** Postgres database on the free plan in **Singapore**, and connect it to the project. This adds `DATABASE_URL`.
+5. Open *Deployments* and redeploy the latest one.
+
+Vercel may run several copies of the server at once. Each sandbox lives in Postgres, a lock lets one request through at a time, and every copy checks that its own view is current before answering.
 
 ## How it works
 
@@ -135,7 +143,7 @@ Camera and QR reading time is not included. Our idea deck quoted a 993-byte QR. 
 ### Tests
 
 ```bash
-cd backend  && pip install pytest && python -m pytest -q     # 51 tests
+cd backend  && pip install pytest && python -m pytest -q     # 53 tests
 cd frontend && npm test                                      # 7 cross-language tests
 ```
 
@@ -162,7 +170,7 @@ They cover the 8 official RFC 6962 roots, every proof in trees up to 65 leaves, 
 
 **Simplified for the prototype**
 
-- The hosted demo runs the three witnesses inside one server. `docker compose` runs them as separate processes.
+- The hosted demo runs the three witnesses inside the same server as the log. `docker compose` runs them as separate processes.
 - The first 30 days of history in each sandbox are generated, including their times.
 - A phone saves the public keys on first use. A real app would ship with them built in.
 - There are no staff logins. A sandbox's random address is its only protection, so use synthetic data only.

@@ -3,10 +3,19 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+/** Puts the security policy inside each page, so it holds on any host. It allows only the scripts of that page. */
+function protect(path) {
+  const html = readFileSync(path, "utf8");
+  const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`);
+  const policy = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval' ${[...new Set(inline)].join(" ")}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'`;
+  writeFileSync(path, html.replace(/<head>/, `<head><meta http-equiv="Content-Security-Policy" content="${policy}"/>`));
+}
+
 const files = [];
 const walk = (dir) => readdirSync(join("out", dir)).forEach((name) => {
   const path = join(dir, name);
   if (statSync(join("out", path)).isDirectory()) walk(path);
+  else if (name.endsWith(".html")) { protect(join("out", path)); if (!/^404|_not-found/.test(path)) files.push("/" + path.replace(/index\.html$/, "")); }
   else if (!/\.(txt|map)$|^404|_not-found|^sw\.js$/.test(path)) files.push("/" + path.replace(/index\.html$/, ""));
 });
 walk("");

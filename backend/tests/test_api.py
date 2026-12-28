@@ -60,3 +60,26 @@ def test_security_policy_has_no_unsafe_scripts():
     csp = c.get("/api/trust").headers["content-security-policy"]
     scripts = re.search(r"script-src ([^;]+)", csp).group(1)
     assert "unsafe-inline" not in scripts and "unsafe-eval'" not in scripts.replace("'wasm-unsafe-eval'", "")
+
+
+def test_two_copies_of_the_server_stay_in_step():
+    """Hosts like Vercel run several copies. Each must notice what another one wrote."""
+    from btl import api
+    w = start()
+    ours = api.loaded.pop(w)
+    c.post(f"/api/w/{w}/story")                     # handled by "another copy", loaded from the database
+    assert api.loaded[w] is not ours
+    size = c.get(f"/api/w/{w}").json()["size"]
+    api.loaded[w] = ours                            # our copy is now out of date
+    v = c.get(f"/api/w/{w}").json()
+    assert v["size"] == size and v["story"]
+    assert c.post(f"/api/w/{w}/correct", json={"record": v["story"]["record"], "changes": {"area": "1.30"}}).status_code == 200
+
+
+def test_reading_does_not_write():
+    from btl import api
+    w = start()
+    c.get(f"/api/w/{w}")
+    saved = api.loaded[w].saved
+    c.get(f"/api/w/{w}")
+    assert api.loaded[w].saved == saved

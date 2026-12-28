@@ -2,7 +2,7 @@
 
 Every visitor gets their own, so one judge's attack never breaks another judge's demo.
 """
-import copy
+import json
 import os
 import secrets
 import threading
@@ -41,6 +41,7 @@ class World:
         self.cps: list[dict] = []            # trusted checkpoints only, oldest first
         self.pending = None                  # last checkpoint that did not get enough witnesses
         self.batch = None                    # set while seeding, to write in bulk
+        self.saved, self.saved_at = "", 0    # the state as last written to the database
 
     # ------------------------------------------------------------------ time and life cycle
     def now(self) -> int:
@@ -53,10 +54,11 @@ class World:
     @classmethod
     def load(cls, wid, engine, ids, remote_witnesses=None):
         w = cls(wid, engine, ids, remote_witnesses)
-        state = w.db.load_state()
-        if state is None:
+        raw = w.db.load_state()
+        if raw is None:
             return None
-        w.state.update(state)
+        w.state.update(json.loads(raw))
+        w.saved, w.saved_at = raw, int(time.time())
         w.log.restore(w.db.leaves())
         rows = w.db.checkpoints()
         w.cps = [c for c in rows if c["trusted"]]
@@ -70,8 +72,16 @@ class World:
         return w
 
     def save(self):
-        if not self.batch:
-            self.db.save_state(self.state, int(time.time()))
+        """Writes the state if anything changed. It includes the log's size and newest checkpoint, so
+        another copy of the server can tell from this one value that its own copy is out of date."""
+        if self.batch is not None:
+            return
+        self.state["log"] = [self.log.tree.size, len(self.cps), self.cps[-1]["time"] if self.cps else 0,
+                             self.pending["time"] if self.pending else 0]
+        raw, now = json.dumps(self.state, ensure_ascii=False, sort_keys=True), int(time.time())
+        if raw != self.saved or now - self.saved_at > 600:
+            self.db.save_state(raw, now)
+            self.saved, self.saved_at = raw, now
 
     def close(self):
         if not self.remote:

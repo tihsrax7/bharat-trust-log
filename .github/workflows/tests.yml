@@ -10,6 +10,7 @@ jobs:
         with: { python-version: "3.13" }
       - uses: actions/setup-node@v4
         with: { node-version: "22" }
+      - run: cmp requirements.txt backend/requirements.txt   # Vercel reads the copy in the root
       - run: pip install --require-hashes -r requirements.txt && pip install pytest
         working-directory: backend
       - run: python -m pytest -q

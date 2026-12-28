@@ -5,10 +5,11 @@
 """
 import json
 import os
+from contextlib import contextmanager
 from pathlib import Path
 
 from sqlalchemy import (Boolean, Column, Integer, LargeBinary, MetaData, String, Table, Text, BigInteger,
-                        create_engine, delete, event, insert, select, update)
+                        create_engine, delete, event, insert, select, text, update)
 from sqlalchemy.pool import StaticPool
 
 meta = MetaData()
@@ -50,7 +51,9 @@ def make_engine(url: str | None = None):
             conn.execute("PRAGMA journal_mode=WAL")
             conn.execute("PRAGMA synchronous=NORMAL")
     else:
-        engine = create_engine(url, pool_pre_ping=True)
+        # prepare_threshold=None: prepared statements do not work through hosted connection poolers.
+        engine = create_engine(url, pool_pre_ping=True, pool_size=5, max_overflow=20, pool_recycle=240,
+                               connect_args={"prepare_threshold": None, "connect_timeout": 15})
     meta.create_all(engine)
     return engine
 
@@ -70,13 +73,23 @@ class Store:
             return [dict(r._mapping) for r in c.execute(stmt)]
 
     # -- sandbox state
-    def load_state(self):
-        rows = self._all(select(worlds).where(worlds.c.id == self.world))
-        return json.loads(rows[0]["state"]) if rows else None
+    @contextmanager
+    def exclusive(self):
+        """One request at a time per sandbox, even when several copies of the server share one Postgres."""
+        if self.engine.dialect.name != "postgresql":
+            yield
+            return
+        with self.engine.begin() as c:      # released when this transaction ends, so it is safe behind a pooler
+            c.execute(text("SELECT pg_advisory_xact_lock(hashtext(:w))"), {"w": self.world})
+            yield
 
-    def save_state(self, state: dict, now: int):
+    def load_state(self) -> str | None:
+        rows = self._all(select(worlds.c.state).where(worlds.c.id == self.world))
+        return rows[0]["state"] if rows else None
+
+    def save_state(self, state: str, now: int):
         with self.engine.begin() as c:
-            values = {"used": now, "state": json.dumps(state, ensure_ascii=False)}
+            values = {"used": now, "state": state}
             if not c.execute(update(worlds).where(worlds.c.id == self.world).values(**values)).rowcount:
                 c.execute(insert(worlds).values(id=self.world, **values))
 

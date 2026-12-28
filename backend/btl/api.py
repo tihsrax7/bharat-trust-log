@@ -6,7 +6,7 @@ import os
 import re
 import threading
 import time
-from collections import OrderedDict
+from collections import OrderedDict, defaultdict
 from contextlib import contextmanager
 from hashlib import sha256
 from pathlib import Path
@@ -24,7 +24,7 @@ from .keys import WITNESSES, Identities, load_seed
 from .log import Rejected
 from .remote import remote_witnesses
 from .seed import STORY_PLOT, TALUKA, VILLAGES, seed
-from .store import make_engine, worlds as worlds_table
+from .store import Store, make_engine, worlds as worlds_table
 from .world import World, new_id, trust_json
 
 STATIC = Path(os.environ.get("BTL_STATIC", Path(__file__).resolve().parents[2] / "frontend" / "out"))
@@ -35,6 +35,7 @@ ids = Identities(load_seed())
 engine = make_engine()
 loaded: "OrderedDict[str, World]" = OrderedDict()
 registry = threading.Lock()
+turns: dict[str, threading.Lock] = defaultdict(threading.Lock)
 heavy = threading.Lock()
 
 app = FastAPI(title="Bharat Trust Log", description="Synthetic data only. Prototype for Incursion 2027, GW-4.",
@@ -71,7 +72,7 @@ def new_world() -> World:
     with registry:
         loaded[wid] = w
         while len(loaded) > IN_MEMORY:
-            loaded.popitem(last=False)[1].close()
+            turns.pop(loaded.popitem(last=False)[0], None)
     with engine.connect() as c:
         old = [r[0] for r in c.execute(select(worlds_table.c.id).order_by(worlds_table.c.used.desc()).offset(STORED))]
     for o in old:
@@ -83,15 +84,21 @@ def new_world() -> World:
 def world(wid: str):
     if not WID.fullmatch(wid):
         raise HTTPException(404, "No such sandbox")
-    with registry:
+    db = Store(engine, wid)
+    with turns[wid], db.exclusive():
+        raw = db.load_state()
+        if raw is None:
+            loaded.pop(wid, None)
+            turns.pop(wid, None)
+            raise HTTPException(404, "This sandbox has ended. Start a new one")
         w = loaded.get(wid)
-        if w is None:
+        if w is None or w.saved != raw:      # new here, or changed by another copy of the server
             w = World.load(wid, engine, ids, remote_witnesses())
-            if w is None:
-                raise HTTPException(404, "This sandbox has ended. Start a new one")
+        with registry:
             loaded[wid] = w
-        loaded.move_to_end(wid)
-    with w.lock:
+            loaded.move_to_end(wid)
+            while len(loaded) > IN_MEMORY:
+                turns.pop(loaded.popitem(last=False)[0], None)
         try:
             yield w
         except (Rejected, EncodingError) as e:
@@ -279,15 +286,19 @@ def printed_copy(wid: str, leaf: int):
                 "size": p.size, "bytes": len(data), "svg": svg(data, error="m"), "payload": base64.b64encode(data).decode()}
 
 
+def newest(w: World, record: str) -> dict:
+    p = w.latest_proof(record)
+    if p["value"] and p["key"]:
+        p["leaf"] = w.log.entries[int.from_bytes(bytes.fromhex(p["value"])[:8], "big")].hex()
+    return p
+
+
 @app.get("/api/w/{wid}/latest/{record}")
 def latest_version(wid: str, record: str):
     """Newest version of a record, with a proof. The phone checks it, so it need not trust us."""
     is_hex(record, 32)
     with world(wid) as w:
-        p = w.latest_proof(record)
-        if p["value"] and p["key"]:
-            p["leaf"] = w.log.entries[int.from_bytes(bytes.fromhex(p["value"])[:8], "big")].hex()
-        return p
+        return newest(w, record)
 
 
 @app.get("/api/w/{wid}/registrar")
@@ -302,7 +313,7 @@ def registrar(wid: str, survey: str, village: str = VILLAGES[0]):
         if not hit:
             raise HTTPException(404, f"No record for survey {key} in {village}")
         return {"survey": key, "village": village, "record": hit["record_id"], "history": w.history(hit["record_id"]),
-                "latest": latest_version(wid, hit["record_id"])}
+                "latest": newest(w, hit["record_id"])}
 
 
 @app.get("/api/w/{wid}/records")
