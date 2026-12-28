@@ -2,6 +2,7 @@
 import Link from "next/link";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
+import { Hero } from "@/components/Hero";
 import { SurveyMap } from "@/components/SurveyMap";
 import { api, brief, clock, NAMES, useWorld, type Finding, type View } from "@/lib/api";
 
@@ -17,7 +18,7 @@ function PhoneCode({ path, label }: { path: string; label: string }) {
   useEffect(() => {
     const u = location.origin + path;
     setUrl(u);
-    QRCode.toString(u, { type: "svg", margin: 2, color: { dark: "#12324bff" } }).then(setSrc);
+    QRCode.toString(u, { type: "svg", margin: 2, color: { dark: "#171233ff" } }).then(setSrc);
   }, [path]);
   return (
     <div>
@@ -70,8 +71,14 @@ export default function Demo() {
 
   return (
     <>
-      <h1>If an office changes a land record, an independent auditor can show what was first logged.</h1>
-      <p className="lede">Each plot on this sheet is one government record in the public log. Issue a 7/12, change it behind the log&apos;s back, and watch what happens. All data is synthetic.</p>
+      <Hero view={view} busy={busy} area={area}
+        onIssue={() => act("story")}
+        onChange={() => { setChosen(null); act("attack/edit-area", { value: area }); }}
+        onCorrect={correct}
+        onRestart={() => { setChosen(null); setFork(null); restart(); }} />
+      {error && <p className="note bad" role="alert">{error}.</p>}
+      <h2 className="band" id="steps">The whole log, step by step</h2>
+      <p className="lede">Each plot on this sheet is one government record in the public log.</p>
       <div className="demo">
         <div>
           <div className="map">
@@ -139,7 +146,6 @@ export default function Demo() {
         </div>
 
         <div className="stack">
-          {error && <p className="note bad" role="alert">{error}.</p>}
           <ol className="steps">
             <li className={cls(1)}><div className="stack">
               <h2><span>1</span>Issue</h2>

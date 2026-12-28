@@ -1,4 +1,5 @@
 import "@fontsource-variable/anek-devanagari/standard.css";
+import "@fontsource-variable/bricolage-grotesque/index.css";
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import { Top } from "@/components/Top";
@@ -9,7 +10,7 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   icons: { icon: "/icon.svg", apple: "/icon-192.png" },
 };
-export const viewport: Viewport = { themeColor: "#d9e7e3" };
+export const viewport: Viewport = { themeColor: "#171233" };
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (

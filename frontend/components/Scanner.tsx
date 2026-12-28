@@ -53,7 +53,11 @@ export function Scanner({ onData, t }: { onData: (data: Uint8Array) => void; t: 
   return (
     <div className="stack">
       {on && <div className="finder"><video ref={video} playsInline muted /><p>{t.point}</p></div>}
-      <div className="row">
+      <div className={on ? "row" : "row scanbox"}>
+        {!on && <svg viewBox="0 0 136 92" width="136" height="92" aria-hidden="true">
+          <g className="block green"><path className="left" d="M2 46L68 79v11L2 57Z" /><path className="right" d="M134 46L68 79v11l66-33Z" /><path className="face" d="M68 13l66 33-66 33L2 46Z" /></g>
+          <g className="block live"><path className="left" d="M35 29l33 17v17L35 46Z" /><path className="right" d="M101 29L68 46v17l33-17Z" /><path className="face" d="M68 12l33 17-33 17-33-17Z" /></g>
+        </svg>}
         <button className="btn main" onClick={() => { setError(""); setOn(!on); }}>{on ? t.stop : t.scan}</button>
         <label className="btn">{t.photo}<input type="file" accept="image/*" hidden onChange={(e) => { photo(e.target.files?.[0]); e.target.value = ""; }} /></label>
       </div>
