@@ -1,0 +1,17 @@
+{
+  "measured_on": "2026-12-28",
+  "python": "3.13.18",
+  "machine": "x86_64, 2 CPU cores",
+  "records": 100000,
+  "issue_and_sign_s": 7.58,
+  "build_tree_s": 0.328,
+  "build_latest_map_s": 2.98,
+  "inclusion_hashes": 17,
+  "inclusion_bytes": 544,
+  "check_inclusion_ms": 0.019,
+  "full_offline_check_ms": 0.327,
+  "qr_bytes": 1159,
+  "latest_proof_bytes": 744,
+  "check_latest_ms": 0.0138,
+  "hash_chain_insider_rewrite_s": 0.197
+}

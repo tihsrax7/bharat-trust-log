@@ -1,0 +1,31 @@
+# The full set-up: Postgres, and three witnesses as separate processes with their own storage.
+x-keys: &keys
+  BTL_KEY_SEED: ${BTL_KEY_SEED:?Set BTL_KEY_SEED to a long random value, see README}
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment: { POSTGRES_PASSWORD: local-only, POSTGRES_DB: trustlog }
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres -d trustlog"], interval: 2s, timeout: 3s, retries: 20 }
+  witness-1: &witness
+    build: .
+    command: uvicorn btl.witness_server:app --host 0.0.0.0 --port 9100
+    environment: { <<: *keys, BTL_WITNESS: "0" }
+  witness-2:
+    <<: *witness
+    environment: { <<: *keys, BTL_WITNESS: "1" }
+  witness-3:
+    <<: *witness
+    environment: { <<: *keys, BTL_WITNESS: "2" }
+  app:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      <<: *keys
+      DATABASE_URL: postgresql://postgres:local-only@db:5432/trustlog
+      BTL_WITNESS_URLS: http://witness-1:9100,http://witness-2:9100,http://witness-3:9100
+    depends_on:
+      db: { condition: service_healthy }
+      witness-1: { condition: service_started }
+      witness-2: { condition: service_started }
+      witness-3: { condition: service_started }

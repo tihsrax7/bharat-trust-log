@@ -1,0 +1,14 @@
+node_modules/
+.next/
+out/
+frontend/public/scan/
+frontend/next-env.d.ts
+*.tsbuildinfo
+__pycache__/
+.pytest_cache/
+.venv/
+venv/
+data/
+*.db
+.env*
+.DS_Store
