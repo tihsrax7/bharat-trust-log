@@ -60,7 +60,7 @@ docker compose up --build
 
 ### Deploy on Vercel
 
-1. Import this repository at <https://vercel.com/new>. Leave every build setting as it is: `vercel.json` holds them.
+1. Import this repository at <https://vercel.com/new>. Set **Application Preset** to **Other** (Vercel may suggest *Services*) and keep the root directory as `./`. `vercel.json` holds the rest.
 2. Under *Environment Variables*, add `BTL_KEY_SEED` with a long random value (at least 32 characters). Keep it secret and never change it, or printed codes stop verifying.
 3. Deploy. The page loads, but says setup is not finished.
 4. Open *Storage*, create a **Neon** Postgres database on the free plan in **Singapore**, and connect it to the project. This adds `DATABASE_URL`.
