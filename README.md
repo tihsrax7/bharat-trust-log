@@ -5,6 +5,8 @@
 A Certificate Transparency style log for government records: 7/12 land extracts, RTI applications and replies, and certificates.
 Every record gets a fingerprint in a public, append-only log. Three outside witnesses co-sign the log, so the office that runs it cannot quietly rewrite history. A citizen can check a printed copy on a phone with no internet.
 
+**Live demo: <https://bharat-trust-log.vercel.app>**
+
 Team **-0degree**, SVKM's NMIMS MPSTME, Shirpur. Incursion 2027, Glass Wall track, problem statement **GW-4**.
 
 > Synthetic data only. Every person, village, office and number is invented. This is a prototype, not a government service.
