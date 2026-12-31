@@ -1,14 +1,15 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usableTrust } from "./btl";
 import type { LatestAnswer, Trust } from "./btl";
 
 export type Finding = {
   kind: "changed" | "missing" | "unlogged" | "late" | "duplicate"; leaf: number | null; detected_at: number;
-  changed?: { field: string; logged: string; now: string }[]; logged_fingerprint?: string; observed_fingerprint?: string;
+  row?: number; record_type?: string; changed?: { field: string; logged: string; now: string }[]; logged_fingerprint?: string; observed_fingerprint?: string;
   claimed_date?: string; logged_after?: number; survey?: string; copy?: Record<string, string> | null;
 };
 export type Version = {
-  i: number; type: string; action: string; version: number; previous: number | null; date: string; record: string; hash: string; fingerprint: string;
+  i: number; office: string; type: string; action: string; version: number; previous: number | null; date: string; record: string; hash: string; fingerprint: string;
   note: string; signers: string[]; fields: Record<string, string> | null; database: Record<string, string> | null; matches: boolean; logged_after: number | null; logged_before: number | null;
 };
 export type View = {
@@ -60,6 +61,10 @@ export function useWorld(poll = 0) {
       v = await api<View>(`/w/${known}`);
     } catch (e) {
       if ((e as ApiError).status !== 404) { setError((e as Error).message); return; }
+      if (asked !== null && !fresh) {
+        setError("This sandbox link is invalid or has expired. Ask for a new link from the main screen");
+        return;
+      }
       v = await api<View>("/worlds", true);
     }
     if (asked && asked !== v.id) history.replaceState(null, "", location.pathname);
@@ -98,7 +103,7 @@ export function useWorld(poll = 0) {
 }
 
 export const clock = (t: number | null | undefined) =>
-  t ? new Date(t * 1000).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "not yet";
+  t ? new Date(t * 1000).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "not yet";
 export const day = (iso: string) => new Date(iso + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 export const brief = (h: string) => `${h.slice(0, 8)}…${h.slice(-6)}`;
 export const NAMES: Record<string, string> = {
@@ -112,8 +117,12 @@ export async function loadTrust(replace = false): Promise<{ trust: Trust; change
   const saved = replace ? null : store.get("btl-trust");
   let live: Trust | null = null;
   try { live = await api<Trust>("/trust"); } catch { /* offline: use the saved keys */ }
-  if (saved) return { trust: JSON.parse(saved), changed: !!live && JSON.stringify(live) !== saved };
-  if (!live) throw new Error("no keys");
+  if (saved !== null) {
+    const trust = JSON.parse(saved);
+    if (!usableTrust(trust)) throw new Error("Saved verification keys are damaged.");
+    return { trust, changed: !!live && JSON.stringify(live) !== saved };
+  }
+  if (!usableTrust(live)) throw new Error("no keys");
   store.set("btl-trust", JSON.stringify(live));
   return { trust: live, changed: false };
 }

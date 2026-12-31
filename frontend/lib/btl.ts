@@ -38,7 +38,7 @@ export function unb64(s: string): Bytes {
   return out;
 }
 export const equal = (a: Bytes, b: Bytes) => a.length === b.length && a.every((x, i) => x === b[i]);
-const u16 = (n: number) => [n >>> 8, n & 255];
+export const u16 = (n: number) => [n >>> 8, n & 255];
 const u32 = (n: number) => [n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
 
 // ------------------------------------------------------------------ Merkle tree (RFC 9162)
@@ -127,9 +127,9 @@ function readTime(b: Bytes): number {
 export type Leaf = {
   rtype: number; action: number; recordId: string; version: number; previous: number; office: string; date: string; note: string;
 };
-export type Payload = { leaf: Leaf; fields: Record<string, string>; index: number; leafHash: Bytes; checkpoint: Checkpoint | null };
+export type Payload = { leaf: Leaf; fields: Record<string, string>; index: number; leafHash: Bytes; fingerprint: Bytes; checkpoint: Checkpoint | null };
 
-class Reader {
+export class Reader {
   at = 0;
   data: Bytes;
   constructor(data: Bytes) { this.data = data; }
@@ -190,24 +190,54 @@ export function decodePayload(data: Bytes): Payload {
   const h = leafHash(leaf);
   const root = rootFromInclusion(index, size, h, path);
   return {
-    leaf: { rtype, action, recordId: hex(rid), version, previous, office, date, note }, fields, index, leafHash: h,
+    leaf: { rtype, action, recordId: hex(rid), version, previous, office, date, note }, fields, index, leafHash: h, fingerprint: commitment,
     checkpoint: root && { origin, size, root, mapRoot, logSignature, cosignatures },
   };
 }
 
-export type Result = { status: "ok" | "format" | "proof" | "log_signature" | "witnesses" | "origin"; payload?: Payload; time?: number; signers?: string[] };
+export type Check = "passed" | "failed" | "unavailable" | "skipped";
+export type Result = {
+  status: "ok" | "format" | "proof" | "log_signature" | "witnesses" | "origin";
+  checks: Record<"decode" | "inclusion" | "signature" | "witnesses", Check>;
+  payload?: Payload; time?: number; signers?: string[];
+};
 
-/** The whole offline check. 'ok' means: in the log, unchanged, and co-signed by enough witnesses. */
+/** The QR carries the path but no separate root. Authenticate the reconstructed root with the log signature. */
 export function verifyRecord(data: Bytes, t: Trust): Result {
+  const checks: Result["checks"] = { decode: "failed", inclusion: "skipped", signature: "skipped", witnesses: "skipped" };
   let payload: Payload;
-  try { payload = decodePayload(data); } catch { return { status: "format" }; }
+  try { payload = decodePayload(data); } catch { return { status: "format", checks }; }
+  checks.decode = "passed";
   const c = payload.checkpoint;
-  if (!c) return { status: "proof", payload };
-  if (!c.origin.startsWith(t.origin_prefix)) return { status: "origin", payload };
-  if (!logSigned(c, t)) return { status: "log_signature", payload };
+  if (!c) {
+    checks.inclusion = "failed";
+    return { status: "proof", checks, payload };
+  }
+  checks.inclusion = "unavailable";
+  if (!c.origin.startsWith(t.origin_prefix)) return { status: "origin", checks, payload };
+  const signed = logSigned(c, t);
+  checks.signature = signed ? "passed" : "failed";
+  if (!signed) return { status: "log_signature", checks, payload };
+  checks.inclusion = "passed";
   const good = validCosigners(c, t);
-  if (good.size < t.quorum) return { status: "witnesses", payload };
-  return { status: "ok", payload, time: Math.min(...good.values()), signers: [...good.keys()] };
+  checks.witnesses = good.size >= t.quorum ? "passed" : "failed";
+  if (good.size < t.quorum) return { status: "witnesses", checks, payload };
+  return { status: "ok", checks, payload, time: Math.min(...good.values()), signers: [...good.keys()] };
+}
+
+/** Reject damaged saved keys before they can make a device appear ready. */
+export function usableTrust(t: Trust | null): t is Trust {
+  const key = (v: string) => typeof v === "string" && /^[0-9a-f]{64}$/.test(v) && !/^0+$/.test(v);
+  const name = (v: string) => typeof v === "string" && !!v.trim();
+  if (!t || !name(t.origin_prefix) || !name(t.log_name) || !key(t.log_public) ||
+      !Array.isArray(t.witnesses) || !Number.isInteger(t.quorum) || t.quorum < 2 || t.witnesses.length < t.quorum) return false;
+  const ids = new Set<string>(), keys = new Set([t.log_public]);
+  for (const w of t.witnesses) {
+    if (!w || !name(w.name) || !key(w.public) || w.id !== keyId(w.name, 4, w.public) || ids.has(w.id) || keys.has(w.public)) return false;
+    ids.add(w.id);
+    keys.add(w.public);
+  }
+  return true;
 }
 
 // ------------------------------------------------------------------ latest version (sparse Merkle map)

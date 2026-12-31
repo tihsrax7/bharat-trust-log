@@ -20,7 +20,7 @@ const PLOTS: [string, P[]][] = [
 
 export function SurveySheet({ state }: { state: "plain" | "logged" | "bad" }) {
   const lift = state === "plain" ? 14 : 24;
-  const edge = state === "bad" ? "#b32c21" : state === "logged" ? "#07594e" : "#2855b8";
+  const edge = state === "bad" ? "#b32c21" : "#07594e";
   const anchor = at([306, 196], lift);
   const sheet: P[] = [[0, 0], [604, 0], [604, 420], [0, 420]];
   return (
@@ -44,10 +44,8 @@ export function SurveySheet({ state }: { state: "plain" | "logged" | "bad" }) {
         {PARCEL.map((p, i) => { const q = PARCEL[(i + 1) % PARCEL.length]; const [a, b, c, e] = [at(p, lift), at(q, lift), at(q), at(p)]; return <path key={i} d={`M${a}L${b}L${c}L${e}Z`} fill="#b9c9c2" stroke="#49615b" strokeWidth=".8" />; })}
         <path d={d(PARCEL, lift)} fill={state === "bad" ? "#fbeeec" : "#fff"} stroke={edge} strokeWidth="4" strokeLinejoin="round" />
         {state === "bad" && <path d={d(PARCEL, lift)} fill="url(#sheet-hatch)" opacity=".28" />}
-        <text x={anchor[0]} y={anchor[1] + 7} textAnchor="middle" fontSize="21" fontWeight="700" fill="#112d2b" fontFamily="var(--serif)">45/2</text>
+        <text x={anchor[0]} y={anchor[1] + 7} textAnchor="middle" fontSize="44" fontWeight="700" fill="#112d2b" fontFamily="var(--serif)">45/2</text>
       </g>
-      <path d={`M${anchor[0] + 20} ${anchor[1] - 14}L560 74H600`} fill="none" stroke="#112d2b" />
-      <circle cx={anchor[0] + 20} cy={anchor[1] - 14} r="3.5" fill="#112d2b" />
     </svg>
   );
 }

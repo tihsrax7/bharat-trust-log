@@ -13,3 +13,17 @@ data/
 .env*
 .DS_Store
 .vercel/
+
+# Local credentials, database sidecars and review exports
+key-seed
+*.pem
+*.key
+*.p12
+*.pfx
+*.sqlite
+*.sqlite3
+*.db-*
+*.sqlite-*
+*.sqlite3-*
+/REVIEW_SCREENSHOTS/
+/REVIEW_SCREENSHOTS.zip

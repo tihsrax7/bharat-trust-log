@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Icon } from "./Icon";
 import { prepareZXingModule, readBarcodes } from "zxing-wasm/reader";
 
 prepareZXingModule({ overrides: { locateFile: (file: string) => `/scan/${file}` } });
@@ -59,17 +60,17 @@ export function Scanner({ onData, t, art = true }: { onData: (data: Uint8Array) 
     <div className="scanbox">
       {on && <div className="finder"><video ref={video} playsInline muted /><p>{t.point}</p></div>}
       {!on && art && <>
-        <svg viewBox="0 0 200 190" role="img" aria-label={t.paperAlt}>
+        <div className="scan-art"><svg viewBox="0 0 200 190" role="img" aria-label={t.paperAlt}>
           <path d="M22 8h132l24 24v150H22Z" fill="#fff" stroke="#112d2b" strokeWidth="2" /><path d="M154 8v24h24" fill="none" stroke="#112d2b" strokeWidth="2" />
           <path d="M40 40h86M40 56h118M40 72h104" stroke="#70857e" strokeWidth="4" /><path d="M40 90h122v26H40ZM40 103h122M92 90v26" fill="none" stroke="#d7dfd9" strokeWidth="2" />
-          <rect x="34" y="126" width="48" height="48" fill="#e8f1ec" stroke="#2855b8" strokeWidth="3" strokeDasharray="8 4" />
+          <rect x="34" y="126" width="48" height="48" fill="#e8f1ec" stroke="#006650" strokeWidth="3" strokeDasharray="8 4" />
           <path d="M40 132h12v12H40ZM64 132h12v12H64ZM40 156h12v12H40ZM58 150h6v6h-6ZM68 160h8v8h-8Z" fill="#112d2b" />
           <path d="M96 140h62M96 154h46" stroke="#d7dfd9" strokeWidth="4" />
-        </svg>
+        </svg></div>
         <p className="small soft">{t.where}</p>
       </>}
-      <button type="button" className={`btn ${on ? "" : "primary"}`} onClick={() => { setError(""); setOn(!on); }}>{on ? t.stop : t.scan}</button>
-      <button type="button" className="btn" onClick={() => file.current?.click()}>{t.photo}</button>
+      <button type="button" className={`btn ${on ? "" : "primary"}`} onClick={() => { setError(""); setOn(!on); }}><Icon name="camera" size={22}/>{on ? t.stop : t.scan}</button>
+      <button type="button" className="btn" onClick={() => file.current?.click()}><Icon name="upload"/>{t.photo}</button>
       <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { photo(e.target.files?.[0]); e.target.value = ""; }} />
       {error && <p className="note bad" role="alert">{t[error]}</p>}
     </div>

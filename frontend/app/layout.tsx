@@ -1,4 +1,7 @@
 import "./globals.css";
+import "./overview.css";
+import "./workspaces.css";
+import "./product.css";
 import type { Metadata, Viewport } from "next";
 import { Top } from "@/components/Top";
 
@@ -8,7 +11,7 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   icons: { icon: "/icon.svg", apple: "/icon-192.png" },
 };
-export const viewport: Viewport = { themeColor: "#f7f6f0" };
+export const viewport: Viewport = { themeColor: "#f8f9f7" };
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (

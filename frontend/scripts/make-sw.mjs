@@ -21,9 +21,33 @@ const walk = (dir) => readdirSync(join("out", dir)).forEach((name) => {
 walk("");
 const hash = createHash("sha256");
 files.sort().forEach((f) => hash.update(f).update(readFileSync(join("out", f.endsWith("/") ? f + "index.html" : f))));
+// Check the installed build, including the JS wrapper used by the WASM scanner.
+const critical = files.filter(f => f === "/verify/" || /\.(js|css|wasm)$/.test(f));
+const digests = Object.fromEntries(critical.map(f => [f, createHash("sha256")
+  .update(readFileSync(join("out", f.endsWith("/") ? f + "index.html" : f))).digest("hex")]));
 const version = "btl-" + hash.digest("hex").slice(0, 12);
 writeFileSync("out/sw.js", `const CACHE = ${JSON.stringify(version)};
 const FILES = ${JSON.stringify(files)};
+const EXPECTED = ${JSON.stringify(digests)};
+async function available(cache, path) {
+  try {
+    const response = await cache.match(path);
+    if (!response?.ok || response.redirected) return false;
+    const hash = await crypto.subtle.digest("SHA-256", await response.arrayBuffer());
+    return Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, "0")).join("") === EXPECTED[path];
+  } catch { return false; }
+}
+self.addEventListener("message", e => {
+  if (e.data !== "check-offline" || !e.ports[0]) return;
+  e.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    const files = Object.keys(EXPECTED).filter(p => !p.endsWith(".wasm"));
+    const app = files.includes("/verify/") && files.some(p => p.endsWith(".js")) &&
+      (await Promise.all(files.map(p => available(cache, p)))).every(Boolean);
+    const decoder = await available(cache, "/scan/zxing_reader.wasm");
+    e.ports[0].postMessage({ app, decoder });
+  })().catch(() => e.ports[0].postMessage({})));
+});
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", (e) => {

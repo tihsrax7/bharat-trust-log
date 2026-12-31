@@ -1,0 +1,67 @@
+{
+  "format": "btl-evidence/v1",
+  "finding": {
+    "kind": "changed",
+    "leaf": 250,
+    "logged_fingerprint": "40a63c6e2a6aa97417e0ed554296a7f173cf13c83e05420732b830e3a8470f3e",
+    "observed_fingerprint": "356d2a368eab9d2a6cc1e40f468389c962d2a4b91cfcbab46f57c100599c9568",
+    "changed": [
+      {
+        "field": "area",
+        "logged": "1.25",
+        "now": "1.75"
+      }
+    ],
+    "detected_at": 1798712137
+  },
+  "made_at": 1798712138,
+  "synthetic": true,
+  "trust": {
+    "log_name": "trustlog.example/log",
+    "log_public": "9a33eb7d69687b43f242e460e6ae9d1b4ee5dfd3723f889e64b388b73b5b44a0",
+    "quorum": 2,
+    "origin_prefix": "trustlog.example/w/",
+    "witnesses": [
+      {
+        "id": "c1e54b1f",
+        "name": "sic.example/witness",
+        "public": "ddcc2f167282e171831352aa5a38ba78d6cc2e6fc9673059dc554cf1ee19dfac"
+      },
+      {
+        "id": "75860534",
+        "name": "iit.example/witness",
+        "public": "ea43a83294fafcb360b75e2a0c9d67d0f33cc4326167781c70ade2cdefd0c6f5"
+      },
+      {
+        "id": "3094d8ea",
+        "name": "press.example/witness",
+        "public": "46cf29b10bbcb45ae1abeb0df9b3801bd08b17590cdff8fb19302da40a28faf5"
+      }
+    ]
+  },
+  "leaf": "0101009e18ec364d7b8cff28ef6be47d46c2070001ffffffff0b5245562d534849565055520135296f40a63c6e2a6aa97417e0ed554296a7f173cf13c83e05420732b830e3a8470f3e00825e695341a9d7831c220fc3539804b4df834be8ab504e115b939f85343544364bd5594afe5632f06a83e65b127d45885bbb06ea17e2e28327aae248f19454a122c56476f0b8ea04c30fd452a9fa72a95152d6240b211cd26ce5f1b9900e76d88f4cbd2f9852be21a247e14ce89a58f1da1a49c23864494949681912d63d7cf5e87c5463f3276407",
+  "leaf_index": 250,
+  "tree_size": 251,
+  "inclusion_path": [
+    "0a903296bc02e5207fbef2149e4f15d315040db89c53740d73467dfbb938c8cb",
+    "4262682c96fe1ce00867044f39869e7611267e107084d0941f11a6985460b3c2",
+    "ec37826f8883108f3f6b39d1c277de47ca7c09e7a95adb174e5af905e1535be3",
+    "a2775dbfae2101df48e6ec472eb740b9e0085fcb7d38c828a3fd34115046f10f",
+    "be800d8a4ee15bce6411e5f911cc54a942f58da1ed5b834457a2c034cbab6c37",
+    "e7dd0d2a728e7e6bd46e33841c079aef5553a4a1230ef4275d6d8b83d8d01475"
+  ],
+  "checkpoint": "trustlog.example/w/vncwDkRL5HI\n251\nRWI1/NdXYuW9wcwHT/TyCK2nMCWLGO91bG9FK4Pl7V8=\nlatest-map E8CuSSzUcNzCFoGSQsBLPxK8bbhlCzmUxJ2vMmHzJ/4=\n\n— trustlog.example/log XtET4wOwbnzq5xJmozommiMNXZ9IKwQzLfVGn9HAypFxVfcQFWJ4YPEgRL9UQVFAyXRom+YAe5IN8xtWlKRfMeDRwg0=\n— sic.example/witness weVLHwAAAABrNitJvNPgBZRT/JvRO2AI/Ntacl3Vv5ZW9CCBKc567nIgAQ/SP1T34Ae5YoypJAFG8RshfBAR2pmds/u66tEXCJAMAQ==\n— iit.example/witness dYYFNAAAAABrNitJLa3hsiwjNI9NHu91LY2GjiFiWOfpfNsnPSgJx5KmLFso0BoIksmCZHdpXukG9TSJsyWTr0tp3Q2xUh7IFH4SBA==\n— press.example/witness MJTY6gAAAABrNitJSrXLu5p/aeNr5cxqBzRN0fyUlkxZkZnpz/jaN5JHHLpKHTlIvQ756yZkhf1hqfqDVGpLN44iz9CjyJM1njkUBw==\n",
+  "original": {
+    "fields": {
+      "district": "नमुना",
+      "taluka": "शिवपूर",
+      "village": "वडगाव",
+      "survey": "45/2",
+      "area": "1.25",
+      "owner": "सुनीता पाटील",
+      "crop": "ऊस",
+      "remarks": ""
+    },
+    "salt": "4723e6d2540df4ed7ce183315144573a544e3aee25dfda3d8388dc86ea141aec"
+  }
+}

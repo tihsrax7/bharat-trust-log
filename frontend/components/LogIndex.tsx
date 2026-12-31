@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Proof } from "./Proof";
 import { brief, clock, TYPES, type View } from "@/lib/api";
 
 /**
@@ -90,7 +91,8 @@ export function LogIndex({ view, chosen, proof, onChoose, onProof }: Props) {
   }).slice().reverse();
   const entry = chosen === null ? null : view.entries[chosen];
   const signed = view.witnesses.filter((w) => w.signed).length;
-  const rows = view.entries.filter((e) => e[1] !== 5).length;
+  const mismatches = view.findings.some(f => f.kind !== "late" && f.kind !== "duplicate");
+  const rows = view.entries.slice(0,view.checkpoint.size).filter((e) => e[1] !== 5).length;
 
   return (
     <div>
@@ -99,17 +101,18 @@ export function LogIndex({ view, chosen, proof, onChoose, onProof }: Props) {
         <span><b>{rows}</b> office records checked</span>
         <span>Last checkpoint <b>{clock(view.checkpoint.time)}</b></span>
         <span><b>{view.pending ? view.pending.signed : signed} of 3</b> witness signatures{view.pending && " on the newest entries"}</span>
-        <span className={`state ${view.findings.length ? "bad" : view.pending ? "wait" : "ok"}`}>{view.findings.length ? "Office database does not match" : view.pending ? "Waiting for a second witness" : "Office database matches"}</span>
+        <span className={`state ${mismatches ? "bad" : view.findings.length ? "review" : view.pending ? "wait" : "ok"}`}>{mismatches ? "Office database does not match" : view.findings.length ? "Findings need review" : view.pending ? "Waiting for witnesses" : "Office database matches"}</span>
       </p>
+      {chosen !== null && proof && <Proof key={`${view.id}-${chosen}-${view.checkpoint.size}`} view={view} index={chosen}/>}
       <div className="atlas">
         <div className="atlas-tools">
-          <button type="button" aria-label="Zoom out" disabled={zoom === 0} onClick={() => setZoom(zoom - 1)}>−</button>
-          <button type="button" aria-label="Zoom in" disabled={zoom === ZOOM.length - 1} onClick={() => setZoom(zoom + 1)}>+</button>
+          <button type="button" aria-label="Zoom out" title="Zoom out" disabled={zoom === 0} onClick={() => setZoom(zoom - 1)}>−</button>
+          <button type="button" aria-label="Zoom in" title="Zoom in" disabled={zoom === ZOOM.length - 1} onClick={() => setZoom(zoom + 1)}>+</button>
           {mine !== null && <button type="button" onClick={() => { centreOn.current = mine; onChoose(mine); if (zoom < 2) setZoom(2); else centre_(); }}>Find my entry</button>}
           <button type="button" onClick={() => { setZoom(0); onChoose(null); scroller.current?.scrollTo({ left: 0, top: 0 }); }}>Reset view</button>
         </div>
         <div className="atlas-scroll" ref={scroller} tabIndex={0} role="region" aria-label="Log index drawing. Use the entry list below for keyboard access.">
-          <svg viewBox={`0 0 ${W} ${H}`} style={{ width: `${ZOOM[zoom] * 100}%`, maxHeight: zoom ? undefined : "min(70vh, 640px)" }} role="img" aria-label={`${size} log entries. ${broken.length ? `Entry ${broken.join(", ")} does not match the log.` : "Every office record matches the log."}`}>
+          <svg viewBox={`0 0 ${W} ${H}`} style={{ width: `${ZOOM[zoom] * 100}%`, maxHeight: zoom ? undefined : "min(70vh, 640px)" }} role="img" aria-label={`${size} log entries. ${broken.length ? `Entry ${broken.join(", ")} does not match the log.` : mismatches ? "Office database does not match." : view.findings.length ? "Findings need review." : view.pending ? "Waiting for witnesses." : "Checked records match the log."}`}>
             <defs><pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="9" stroke="#b32c21" strokeWidth="3" /></pattern></defs>
             {view.entries.map(([i, type, , , head]) => (
               <polygon key={i} className={`plot t${type} ${head ? "" : "old"} ${i >= 250 ? "new" : ""} ${siblings.length && !inProof(i) ? "fade" : ""}`} points={points(plots.get(i)!.quad)} onClick={() => onChoose(chosen === i ? null : i)}>
@@ -147,18 +150,19 @@ export function LogIndex({ view, chosen, proof, onChoose, onProof }: Props) {
       <div className="stack" style={{ marginTop: 16 }} aria-live="polite">
         {entry && (
           <div className="row">
-            <p><b>Entry {entry[0]}</b>: {typeName(entry[1])}, version {entry[3]}{entry[0] === mine && " (your survey 45/2)"}{entry[5] && ", does not match the office row"}</p>
-            <button type="button" className="btn small-btn" aria-pressed={proof} onClick={() => onProof(!proof)}>{proof ? "Hide inclusion proof" : "View inclusion proof"}</button>
+            <p><b>Entry {entry[0]}</b>: {typeName(entry[1])}, version {entry[3]}{entry[0] === mine && " (your survey 45/2)"}{entry[5] && (broken.includes(entry[0]) ? ", does not match the office row" : ", needs review")}</p>
+            <button type="button" className="btn small-btn" aria-pressed={proof} onClick={() => { if (!proof) document.getElementById("log")?.scrollIntoView(); onProof(!proof); }}>{proof ? "Hide inclusion proof" : "View inclusion proof"}</button>
           </div>
         )}
-        {entry && proof && <p className="note">To prove entry {entry[0]} is in the log, a phone needs one fingerprint from each numbered block: {siblings.length} in all. The faded cells are not needed.</p>}
+        {entry && proof && view.pending && <p className="note review">The diagram includes new entries. The proof inspector uses only the last witnessed checkpoint.</p>}
+        {entry && proof && !view.pending && <p className="note">To prove entry {entry[0]} is in the log, a phone needs one fingerprint from each numbered block: {siblings.length} in all. The faded cells are not needed.</p>}
       </div>
       <details open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
         <summary>Find an entry in a list</summary>
         {open && <div className="stack">
           <label className="field" style={{ maxWidth: 320 }}>Entry number or record type<input className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="41 or certificate" /></label>
           <ul className="results">
-            {list.slice(0, 40).map((e) => <li key={e[0]}><button type="button" aria-pressed={chosen === e[0]} onClick={() => { centreOn.current = e[0]; onChoose(e[0]); }}>Entry {e[0]}: {typeName(e[1])}, version {e[3]}{e[5] && " (mismatch)"}</button></li>)}
+            {list.slice(0, 40).map((e) => <li key={e[0]}><button type="button" aria-pressed={chosen === e[0]} onClick={() => { centreOn.current = e[0]; onChoose(e[0]); }}>Entry {e[0]}: {typeName(e[1])}, version {e[3]}{e[5] && (broken.includes(e[0]) ? " (mismatch)" : " (needs review)")}</button></li>)}
           </ul>
           <p className="small soft">{list.length > 40 ? `Showing the newest 40 of ${list.length}. Type to narrow the list.` : list.length ? `${list.length} found.` : "No entry matches."}</p>
         </div>}
@@ -170,7 +174,10 @@ export function LogIndex({ view, chosen, proof, onChoose, onProof }: Props) {
 export function Roots({ view }: { view: View }) {
   const [copied, setCopied] = useState("");
   const same = view.observed_root === view.checkpoint.root;
-  const copy = (name: string, value: string) => navigator.clipboard.writeText(value).then(() => setCopied(`${name} copied`), () => setCopied("Copy is blocked here. Select the text instead."));
+  const copy = async (name: string, value: string) => {
+    try { await navigator.clipboard.writeText(value); setCopied(`${name} copied`); }
+    catch { setCopied("Copy is blocked here. Select the text instead."); }
+  };
   return (
     <details>
       <summary>Compare database and log</summary>
